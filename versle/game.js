@@ -67,7 +67,8 @@
     const ol = $("log"); ol.innerHTML = "";
     guesses.slice().reverse().forEach((g) => {
       const li = document.createElement("li"); li.className = g.skip ? "skip" : "";
-      li.textContent = g.skip ? "Skipped" : "✗ " + g.t; ol.appendChild(li);
+      li.className = g.skip ? "skip" : g.win ? "win" : "";
+      li.textContent = g.skip ? "Skipped" : (g.win ? "✓ " : "✗ ") + g.t; ol.appendChild(li);
     });
   }
   function save() { if (mode === "daily") store.set("vs-daily", { day: dayKey(), g: guesses, answer }); }
@@ -86,7 +87,7 @@
     if (!s) { statusEl.textContent = "Pick a song from the list."; return; }
     input.value = ""; render(); statusEl.textContent = "";
     let r; try { r = await check(s); } catch { statusEl.textContent = "Couldn't check that guess. Try again."; return; }
-    if (r.correct) { answer = r.answer; guesses.push({ id: s.id, t: s.t, win: true }); showEnd(false); return; }
+    if (r.correct) { answer = r.answer; guesses.push({ id: s.id, t: s.t, win: true }); renderLog(); showEnd(false); return; }
     guesses.push({ id: s.id, t: s.t }); shown++; save(); draw(); renderLog();
   }
   function skip() { if (done) return; guesses.push({ skip: true }); shown++; save(); draw(); renderLog(); }
