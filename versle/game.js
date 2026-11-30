@@ -68,7 +68,7 @@
     guesses.slice().reverse().forEach((g) => {
       const li = document.createElement("li"); li.className = g.skip ? "skip" : "";
       li.className = g.skip ? "skip" : g.win ? "win" : "";
-      li.textContent = g.skip ? "Skipped" : (g.win ? "✓ " : "✗ ") + g.t; ol.appendChild(li);
+      li.textContent = g.skip ? "Skipped" : (g.win ? "✓ " : "✗ ") + g.t + (g.o ? " - " + g.o : ""); ol.appendChild(li);
     });
   }
   function save() { if (mode === "daily") store.set("vs-daily", { day: dayKey(), g: guesses, answer }); }
@@ -76,7 +76,7 @@
     done = true; input.disabled = true; $("end").hidden = false; draw();
     const n = guesses.length + (gaveUp ? 0 : 1);
     $("end-title").textContent = gaveUp ? "Better luck next time" : "You got it!";
-    $("end-text").textContent = `${answer.title} by ${answer.artist}` + (gaveUp ? "" : ` · solved in ${n} guess${n === 1 ? "" : "es"}`);
+    $("end-text").textContent = `${answer.title} - ${answer.artist}` + (gaveUp ? "" : ` · solved in ${n} guess${n === 1 ? "" : "es"}`);
     const q = encodeURIComponent(`${answer.title} ${answer.artist}`);
     $("listen-sp").href = "https://open.spotify.com/search/" + q;
     $("listen-yt").href = "https://www.youtube.com/results?search_query=" + q;
@@ -87,8 +87,8 @@
     if (!s) { statusEl.textContent = "Pick a song from the list."; return; }
     input.value = ""; render(); statusEl.textContent = "";
     let r; try { r = await check(s); } catch { statusEl.textContent = "Couldn't check that guess. Try again."; return; }
-    if (r.correct) { answer = r.answer; guesses.push({ id: s.id, t: s.t, win: true }); renderLog(); showEnd(false); return; }
-    guesses.push({ id: s.id, t: s.t }); shown++; save(); draw(); renderLog();
+    if (r.correct) { answer = r.answer; guesses.push({ id: s.id, t: s.t, o: s.o, win: true }); renderLog(); showEnd(false); return; }
+    guesses.push({ id: s.id, t: s.t, o: s.o }); shown++; save(); draw(); renderLog();
   }
   function skip() { if (done) return; guesses.push({ skip: true }); shown++; save(); draw(); renderLog(); }
   async function giveUp() {
@@ -105,7 +105,7 @@
     list.innerHTML = ""; sel = matches.length ? 0 : -1;
     matches.forEach((m, i) => {
       const li = document.createElement("li"); li.setAttribute("role", "option"); li.setAttribute("aria-selected", i === sel);
-      li.innerHTML = "<span></span><small></small>"; li.firstChild.textContent = m.t; li.lastChild.textContent = m.o;
+      li.innerHTML = "<span></span>"; li.firstChild.textContent = m.t + " - " + m.o;
       li.addEventListener("mousedown", (e) => { e.preventDefault(); submit(m); });
       list.appendChild(li);
     });
