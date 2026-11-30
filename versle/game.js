@@ -13,6 +13,7 @@
 
   // ---- song sources: "api" (Musixmatch via /api) or "local" (public-domain verses in data.js) ----
   const LOCAL = (window.VERSLE || []).map(([t, o, v], id) => ({ id, t, o, v }));
+  const MAX_GUESSES = 8; // total guesses allowed; skips count too
   let source = "api", catalog = [], puzzle = null, mode = "daily", order, shown, guesses, done, answer;
 
   async function loadPuzzle(m) {
@@ -61,7 +62,7 @@
       if (!open.has(i)) s.setAttribute("aria-label", "hidden word");
       v.appendChild(s);
     });
-    $("meter").textContent = done ? "" : `${Math.min(shown, words.length)} of ${words.length} words shown · ${guesses.length} guess${guesses.length === 1 ? "" : "es"}`;
+    $("meter").textContent = done ? "" : `Guess ${guesses.length + 1} of ${MAX_GUESSES} · ${Math.min(shown, words.length)} of ${words.length} words shown`;
   }
   function renderLog() {
     const ol = $("log"); ol.innerHTML = "";
@@ -74,9 +75,9 @@
   function save() { if (mode === "daily") store.set("vs-daily", { day: dayKey(), g: guesses, answer }); }
   function showEnd(restore, gaveUp) {
     done = true; input.disabled = true; $("end").hidden = false; draw();
-    const n = guesses.length + (gaveUp ? 0 : 1);
-    $("end-title").textContent = gaveUp ? "Better luck next time" : "You got it!";
-    $("end-text").textContent = `${answer.title} - ${answer.artist}` + (gaveUp ? "" : ` · solved in ${n} guess${n === 1 ? "" : "es"}`);
+    const n = guesses.length;
+    $("end-title").textContent = gaveUp === "out" ? "Out of guesses" : gaveUp ? "Better luck next time" : "You got it!";
+    $("end-text").textContent = `${answer.title} - ${answer.artist}` + (gaveUp ? "" : ` · solved in ${n} of ${MAX_GUESSES}`);
     const q = encodeURIComponent(`${answer.title} ${answer.artist}`);
     $("listen-sp").href = "https://open.spotify.com/search/" + q;
     $("listen-yt").href = "https://www.youtube.com/results?search_query=" + q;
@@ -89,11 +90,12 @@
     let r; try { r = await check(s); } catch { statusEl.textContent = "Couldn't check that guess. Try again."; return; }
     if (r.correct) { answer = r.answer; guesses.push({ id: s.id, t: s.t, o: s.o, win: true }); renderLog(); showEnd(false); return; }
     guesses.push({ id: s.id, t: s.t, o: s.o }); shown++; save(); draw(); renderLog();
+    if (guesses.length >= MAX_GUESSES) await giveUp("out");
   }
-  function skip() { if (done) return; guesses.push({ skip: true }); shown++; save(); draw(); renderLog(); }
-  async function giveUp() {
+  async function skip() { if (done) return; guesses.push({ skip: true }); shown++; save(); draw(); renderLog(); if (guesses.length >= MAX_GUESSES) await giveUp("out"); }
+  async function giveUp(why) {
     if (done) return;
-    try { const r = await check(null, true); answer = r.answer; showEnd(false, true); } catch { statusEl.textContent = "Couldn't reveal the answer. Try again."; }
+    try { const r = await check(null, true); answer = r.answer; save(); showEnd(false, why === "out" ? "out" : true); } catch { statusEl.textContent = "Couldn't reveal the answer. Try again."; }
   }
 
   // ---- search box ----
@@ -128,12 +130,12 @@
     submit(songs().find((c) => norm(c.t) === q && !guesses.some((g) => g.id === c.id)) || matches[sel]);
   });
   $("skip").addEventListener("click", skip);
-  $("giveup").addEventListener("click", giveUp);
+  $("giveup").addEventListener("click", () => giveUp());
   $("help-btn").addEventListener("click", () => $("help").showModal());
   $("mode-btn").addEventListener("click", () => start(mode === "daily" ? "practice" : "daily"));
   $("again").addEventListener("click", () => start("practice"));
   $("share").addEventListener("click", async () => {
-    const n = guesses.length, text = `Versle ${mode === "daily" ? dayKey() : "(practice)"}\n${"🟥".repeat(Math.max(0, n - 1))}🟩 ${n}`;
+    const n = guesses.length, won = guesses.length && guesses.at(-1).win, text = `Versle ${mode === "daily" ? dayKey() : "(practice)"} ${won ? n : "X"}/${MAX_GUESSES}\n${"🟥".repeat(won ? n - 1 : n)}${won ? "🟩" : ""}`;
     try { await navigator.clipboard.writeText(text); statusEl.textContent = "Copied!"; } catch { statusEl.textContent = text; }
   });
 
