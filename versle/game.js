@@ -76,6 +76,9 @@
     const n = guesses.length + (gaveUp ? 0 : 1);
     $("end-title").textContent = gaveUp ? "Better luck next time" : "You got it!";
     $("end-text").textContent = `${answer.title} by ${answer.artist}` + (gaveUp ? "" : ` · solved in ${n} guess${n === 1 ? "" : "es"}`);
+    const q = encodeURIComponent(`${answer.title} ${answer.artist}`);
+    $("listen-sp").href = "https://open.spotify.com/search/" + q;
+    $("listen-yt").href = "https://www.youtube.com/results?search_query=" + q;
     if (!restore) save();
   }
   async function submit(s) {

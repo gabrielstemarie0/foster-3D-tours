@@ -37,3 +37,6 @@ input{width:100%;padding:11px 12px;border-radius:8px;border:1px solid var(--line
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--gold);border-radius:12px;max-width:520px;padding:20px}
 dialog::backdrop{background:#000a}
 .fine{color:var(--mute);font-size:.8rem}
+
+a.btn{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:8px;text-decoration:none}
+a.btn:hover{border-color:var(--gold)}
