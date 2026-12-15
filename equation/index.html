@@ -3,76 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Daily Equation: solve it as fast as you can</title>
-<meta name="description" content="One equation a day. Solve it as fast as you can, then see how you rank against everyone else.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23ffc857'/%3E%3Ctext x='50' y='68' font-size='56' font-family='monospace' font-weight='700' text-anchor='middle' fill='%23101418'%3Ex%3C/text%3E%3C/svg%3E">
+<title>Equationle</title>
+<meta name="description" content="One equation a day. Solve it as fast as you can.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23111'/%3E%3Ctext x='50' y='70' font-size='60' font-family='monospace' font-weight='700' text-anchor='middle' fill='%23fff'%3Ex%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header>
-  <h1>Daily <span>Equation</span></h1>
-  <p class="sub" id="sub">One equation a day. Fastest correct answer wins.</p>
-  <button id="help-btn" type="button">How to play</button>
-</header>
+<header><h1>Equationle</h1></header>
 
 <main>
-  <!-- 1. start: equation is not on the page until Play is pressed -->
-  <section id="start" class="card">
-    <p class="kicker">Today's equation <b id="num"></b></p>
-    <div class="hidden-eq" aria-hidden="true">? ? ? ?</div>
-    <p class="mute">Hidden until you press play. The clock starts the moment it appears and stops only when you get it right.</p>
-    <button id="play" type="button" class="primary big">Play</button>
-    <p class="mute small" id="today-stats"></p>
+  <section id="start" class="center">
+    <button id="play" type="button" class="play">Play</button>
+    <p id="level" class="level"></p>
   </section>
 
-  <!-- 2. playing -->
-  <section id="play-view" class="card" hidden>
-    <div id="timer" class="timer" role="timer" aria-label="Elapsed time">00:00.00</div>
-    <p class="kicker">Solve for x</p>
+  <section id="play-view" class="center" hidden>
     <div id="eq" class="eq"></div>
     <form id="answer-form" autocomplete="off">
-      <label for="answer" class="sr">Your answer for x</label>
-      <div class="field"><span>x =</span><input id="answer" type="text" inputmode="numeric" pattern="-?[0-9]*" autocomplete="off" enterkeyhint="go"></div>
-      <button type="submit" class="primary">Go</button>
+      <label for="answer" class="sr">Answer</label>
+      <input id="answer" type="text" inputmode="numeric" pattern="-?[0-9]*" autocomplete="off" enterkeyhint="go">
+      <button type="submit" class="go" aria-label="Submit">→</button>
     </form>
-    <p id="msg" class="msg" role="status" aria-live="polite"></p>
   </section>
 
-  <!-- 3. result -->
-  <section id="end" class="card" hidden>
-    <p class="solved">Solved</p>
-    <div id="final" class="timer final"></div>
-    <p id="beat" class="beat"></p>
-    <div id="dist-wrap" hidden>
-      <div class="track" role="img" aria-label="Percentage of players you beat"><div id="track-fill"></div></div>
-      <div class="track-labels"><span>Slower than you</span><span>Faster</span></div>
+  <section id="end" hidden>
+    <div id="final" class="final" aria-live="off">00:00.00</div>
+    <p id="beat" class="beat rv rv2" hidden>You beat <b id="pct">0</b>%</p>
+    <div id="graph" class="graph rv rv3" role="img" aria-label="How your time compares with other players" hidden></div>
+    <div class="rv rv4">
+      <ol id="lb" class="lb"></ol>
+      <form id="name-form" class="name-form" autocomplete="off">
+        <label for="name" class="sr">Leaderboard name</label>
+        <input id="name" maxlength="16" type="text" placeholder="Your name">
+        <button type="submit">Save</button>
+      </form>
+      <div class="foot">
+        <button id="share" type="button">Share</button>
+        <span class="next"><span id="countdown"></span></span>
+      </div>
     </div>
-    <h2>Today's leaderboard <small id="lb-total"></small></h2>
-    <ol id="lb" class="lb"></ol>
-    <form id="name-form" class="name-form" autocomplete="off">
-      <label for="name">Leaderboard name</label>
-      <input id="name" maxlength="16" type="text">
-      <button type="submit">Save</button>
-    </form>
-    <div class="actions">
-      <button id="share" type="button" class="primary">Copy result</button>
-    </div>
-    <p class="mute small">Next equation in <b id="countdown"></b></p>
   </section>
 </main>
-
-<dialog id="help">
-  <h2>How to play</h2>
-  <ul>
-    <li>Press <b>Play</b>. Today's equation appears and the clock starts.</li>
-    <li>Type the value of <b>x</b> and press Go (or Enter).</li>
-    <li>A wrong answer does not stop the clock. Only the right one does.</li>
-    <li>Your time goes on today's leaderboard, with the share of players you beat.</li>
-    <li>One go per day, and everyone gets the same equation. It changes at midnight UTC.</li>
-    <li>Closing the page mid-game does not pause the clock.</li>
-  </ul>
-  <form method="dialog"><button class="primary">Got it</button></form>
-</dialog>
 
 <script src="game.js"></script>
 </body>

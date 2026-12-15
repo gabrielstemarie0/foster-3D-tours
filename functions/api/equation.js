@@ -1,15 +1,19 @@
 // Daily Equation leaderboard. Needs a Cloudflare D1 database bound as DB (schema: equation/schema.sql).
-// GET  /api/equation?pid=...           today's totals, top 5 and (if pid has played) your rank
+// GET  /api/equation?pid=...           today's totals, time histogram, top 5 and (if pid has played) your rank
 // POST /api/equation {day,pid,name,ms} submit a score (first one per player per day wins)
 // POST /api/equation {day,pid,name,rename:true} change your leaderboard name
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const utcDay = (offset = 0) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
+// Time buckets (ms) for the result graph. Keep in sync with EDGES in equation/game.js.
+const EDGES = [0, 3000, 5000, 7000, 10000, 15000, 20000, 30000, 45000, 60000, 90000, 120000];
+const HIST_SQL = EDGES.map((lo, i) => `COALESCE(SUM(ms >= ${lo}${i + 1 < EDGES.length ? ` AND ms < ${EDGES[i + 1]}` : ""}), 0) AS b${i}`).join(", ");
 const cleanName = (s) => String(s ?? "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 16);
 
 async function summary(db, day, pid) {
   const agg = await db.prepare("SELECT COUNT(*) AS total, MIN(ms) AS best FROM scores WHERE day = ?").bind(day).first();
+  const h = await db.prepare(`SELECT ${HIST_SQL} FROM scores WHERE day = ?`).bind(day).first();
   const { results } = await db.prepare("SELECT name, ms, pid FROM scores WHERE day = ? ORDER BY ms ASC, created ASC LIMIT 5").bind(day).all();
-  const out = { day, total: agg.total, best: agg.best, top: results.map((r) => ({ name: r.name, ms: r.ms, you: r.pid === pid })), me: null };
+  const out = { day, total: agg.total, best: agg.best, top: results.map((r) => ({ name: r.name, ms: r.ms, you: r.pid === pid })), me: null, hist: EDGES.map((_, i) => h["b" + i]) };
   if (pid) {
     const mine = await db.prepare("SELECT name, ms FROM scores WHERE day = ? AND pid = ?").bind(day, pid).first();
     if (mine) {

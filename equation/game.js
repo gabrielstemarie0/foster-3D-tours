@@ -1,14 +1,16 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const API = "/api/equation";
+  const EDGES = [0, 3000, 5000, 7000, 10000, 15000, 20000, 30000, 45000, 60000, 90000, 120000]; // must match functions/api/equation.js
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   };
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wait = (ms) => new Promise((r) => setTimeout(r, reduced ? Math.min(ms, 50) : ms));
 
   // ----- daily equation (same for everyone, picked by UTC date) -----
   const dayKey = () => new Date().toISOString().slice(0, 10);
-  const dayNum = (k) => Math.round((Date.parse(k) - Date.parse("2026-12-01")) / 864e5) + 1;
   const hash = (s) => { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   function rngFor(seed) {
     let a = hash(seed);
@@ -16,27 +18,35 @@
   }
   const int = (r, lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
   function makeEquation(day) {
-    const r = rngFor("daily-equation-" + day), kind = int(r, 0, 2);
-    const a = int(r, 2, 9);
-    if (kind === 0) { const x = int(r, 3, 25), b = int(r, 2, 40); return { text: `${a}x + ${b} = ${a * x + b}`, answer: x }; }
-    if (kind === 1) { const x = int(r, 4, 25), b = int(r, 2, Math.min(40, a * x - 1)); return { text: `${a}x − ${b} = ${a * x - b}`, answer: x }; }
-    const k = int(r, 2, 14), b = int(r, 2, 40); return { text: `x ÷ ${a} + ${b} = ${k + b}`, answer: a * k };
+    const r = rngFor("equationle-" + day), roll = r();
+    const level = roll < 0.3 ? "easy" : roll < 0.7 ? "medium" : "hard";
+    if (level === "easy") {
+      if (r() < 0.5) { const x = int(r, 3, 20), b = int(r, 2, 30); return { level, text: `x + ${b} = ${x + b}`, answer: x }; }
+      const a = int(r, 2, 9), x = int(r, 3, 12); return { level, text: `${a}x = ${a * x}`, answer: x };
+    }
+    if (level === "medium") {
+      const a = int(r, 2, 9);
+      if (r() < 0.5) { const x = int(r, 3, 25), b = int(r, 2, 40); return { level, text: `${a}x + ${b} = ${a * x + b}`, answer: x }; }
+      const x = int(r, 4, 25), b = int(r, 2, Math.min(40, a * x - 1)); return { level, text: `${a}x − ${b} = ${a * x - b}`, answer: x };
+    }
+    if (r() < 0.5) { const c = int(r, 2, 8), a = c + int(r, 2, 7), x = int(r, 3, 20), b = int(r, 1, 30); return { level, text: `${a}x + ${b} = ${c}x + ${b + (a - c) * x}`, answer: x }; }
+    const a = int(r, 3, 9), b = int(r, 2, 12), x = int(r, 3, 20); return { level, text: `${a}(x + ${b}) = ${a * (x + b)}`, answer: x };
   }
 
   // ----- helpers -----
   const fmt = (ms) => { const c = Math.floor(ms / 10), m = Math.floor(c / 6000), s = Math.floor((c % 6000) / 100); return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(c % 100).padStart(2, "0")}`; };
-  const show = (id) => { for (const s of ["start", "play-view", "end"]) $(s).hidden = s !== id; };
+  const bucketOf = (ms) => { let i = 0; while (i + 1 < EDGES.length && ms >= EDGES[i + 1]) i++; return i; };
   const today = dayKey();
+  const eq = makeEquation(today);
 
   // ----- identity + saved state -----
   let pid = store.get("eq-pid");
-  if (!pid) { pid = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now().toString(16)); store.set("eq-pid", pid); }
+  if (!pid) { pid = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now().toString(16); store.set("eq-pid", pid); }
   let name = store.get("eq-name") || "Player" + Math.floor(1000 + Math.random() * 9000);
   let state = store.get("eq-state");
   if (!state || state.day !== today) state = { day: today };
   const save = () => store.set("eq-state", state);
 
-  // ----- api -----
   async function api(method, body, query = "") {
     const res = await fetch(API + query, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
     if (!res.ok) throw new Error("api " + res.status);
@@ -44,35 +54,38 @@
   }
 
   // ----- playing -----
-  let eq, raf;
-  function tick() { $("timer").textContent = fmt(Date.now() - state.startedAt); raf = requestAnimationFrame(tick); }
+  function fit() {
+    const el = $("eq"), w = el.parentElement.clientWidth - 8;
+    el.style.fontSize = Math.max(28, Math.min(120, w / (el.textContent.length * 0.64))) + "px";
+  }
+  addEventListener("resize", () => { if (!$("play-view").hidden) fit(); });
   function beginPlay() {
-    eq = makeEquation(state.day);
     if (!state.startedAt) { state.startedAt = Date.now(); save(); }
     $("eq").textContent = eq.text;
-    show("play-view");
-    tick();
-    $("answer").focus();
+    $("start").hidden = true; $("play-view").hidden = false;
+    fit(); $("answer").focus();
   }
   $("play").addEventListener("click", beginPlay);
-  $("answer-form").addEventListener("submit", (e) => {
+  $("answer-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const v = $("answer").value.trim();
-    if (!/^-?\d+$/.test(v)) return;
+    const inp = $("answer"), v = inp.value.trim();
+    if (!/^-?\d+$/.test(v) || state.ms != null) return;
     if (Number(v) === eq.answer) {
-      cancelAnimationFrame(raf);
       state.ms = Date.now() - state.startedAt; save();
-      finish();
+      inp.classList.remove("wrong"); inp.disabled = true;
+      document.body.classList.add("win");          // screen goes green
+      await wait(1100);
+      $("play-view").hidden = true;
+      document.body.classList.remove("win");       // ...and slowly fades back to white
+      finish(true);
     } else {
-      const f = document.querySelector(".field");
-      f.classList.remove("wrong"); void f.offsetWidth; f.classList.add("wrong");
-      $("msg").textContent = "Not quite. The clock is still running.";
-      $("answer").select();
+      inp.classList.remove("wrong"); void inp.offsetWidth; inp.classList.add("wrong");
+      inp.select();
     }
   });
 
-  // ----- result -----
-  let result = null; // { total, me, top, best } from the server, or null if offline
+  // ----- end screen -----
+  let result = null;
   function renderLeaderboard() {
     const ol = $("lb"); ol.textContent = "";
     const add = (cls, r, n, t) => {
@@ -80,8 +93,7 @@
       for (const [c, v] of [["r", r], ["n", n], ["t", t]]) { const s = document.createElement("span"); s.className = c; s.textContent = v; li.append(s); }
       ol.append(li);
     };
-    if (!result) { add("you", "–", name + " (you)", fmt(state.ms)); $("lb-total").textContent = ""; return; }
-    $("lb-total").textContent = result.total.toLocaleString() + " players";
+    if (!result) { add("you", "", name, fmt(state.ms)); return; }
     let youShown = false;
     result.top.forEach((row, i) => { if (row.you) youShown = true; add(row.you ? "you" : "", String(i + 1), row.you ? "You" : row.name, fmt(row.ms)); });
     if (!youShown && result.me) {
@@ -89,37 +101,67 @@
       add("you", String(result.me.rank), "You", fmt(result.me.ms));
     }
   }
-  function renderBeat() {
-    if (!result || !result.me) { $("beat").textContent = "Leaderboard unavailable right now, but your time is saved on this device."; return; }
-    $("beat").textContent = `You beat ${result.me.beaten}% of players`;
-    $("dist-wrap").hidden = false;
-    requestAnimationFrame(() => { $("track-fill").style.width = result.me.beaten + "%"; });
+  function buildGraph() {
+    const g = $("graph"); g.textContent = "";
+    const mine = bucketOf(state.ms), max = Math.max(1, ...result.hist);
+    result.hist.forEach((n, i) => {
+      const b = document.createElement("i");
+      b.className = i === mine ? "you" : i > mine ? "slower" : "";
+      b.dataset.h = Math.max(n ? 4 : 2, Math.round((n / max) * 118));
+      b.style.transitionDelay = (i * 60) + "ms";
+      g.append(b);
+    });
+    g.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => g.querySelectorAll("i").forEach((b) => { b.style.height = b.dataset.h + "px"; })));
   }
-  async function finish() {
-    show("end");
-    $("final").textContent = fmt(state.ms);
+  function countUp(el, to, ms, f) {
+    return new Promise((res) => {
+      if (reduced) { el.textContent = f(to); return res(); }
+      const t0 = performance.now();
+      (function step(t) {
+        const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+        el.textContent = f(to * e);
+        k < 1 ? requestAnimationFrame(step) : (el.textContent = f(to), res());
+      })(t0);
+    });
+  }
+  async function finish(animated) {
+    $("end").hidden = false;
     $("name").value = name;
-    $("sub").textContent = `Equation ${dayNum(state.day)} · solved`;
-    try {
-      if (!state.submitted) { result = await api("POST", { day: state.day, pid, name, ms: state.ms }); state.submitted = true; save(); }
-      else result = await api("GET", null, `?pid=${encodeURIComponent(pid)}`);
-      if (!result.me) result = null;
-    } catch { result = null; }
-    renderBeat(); renderLeaderboard();
+    const fetched = (async () => {
+      try {
+        result = state.submitted ? await api("GET", null, `?pid=${encodeURIComponent(pid)}`)
+          : await api("POST", { day: state.day, pid, name, ms: state.ms });
+        if (!state.submitted && result.me) { state.submitted = true; save(); }
+        if (!result.me) result = null;
+      } catch { result = null; }
+    })();
+    const end = $("end");
+    // time builds up to the final value
+    if (animated) await Promise.all([countUp($("final"), state.ms, 2000, (v) => fmt(v)), fetched]);
+    else { $("final").textContent = fmt(state.ms); await fetched; }
+    renderLeaderboard();
+    if (result) {
+      $("beat").hidden = false; end.classList.add("t2");
+      await wait(500); $("pct").textContent = "0";
+      buildGraph(); end.classList.add("t3");
+      await countUp($("pct"), result.me.beaten, 1100, (v) => String(Math.round(v)));
+      await wait(300);
+    }
+    end.classList.add("t4");
   }
   $("name-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const n = $("name").value.trim().slice(0, 16); if (!n) return;
     name = n; store.set("eq-name", n);
-    try { result = await api("POST", { day: state.day, pid, name, rename: true }); } catch {}
+    try { const r = await api("POST", { day: state.day, pid, name, rename: true }); if (r.me) result = r; } catch {}
     renderLeaderboard();
   });
   $("share").addEventListener("click", async () => {
     const pct = result && result.me ? ` · beat ${result.me.beaten}%` : "";
-    const text = `Daily Equation #${dayNum(state.day)}: ${fmt(state.ms)}${pct}\n${location.origin}${location.pathname}`;
-    try { await navigator.clipboard.writeText(text); $("share").textContent = "Copied!"; }
-    catch { $("share").textContent = "Copy failed"; }
-    setTimeout(() => { $("share").textContent = "Copy result"; }, 1800);
+    const text = `Equationle ${state.day}: ${fmt(state.ms)}${pct}\n${location.origin}${location.pathname}`;
+    try { await navigator.clipboard.writeText(text); $("share").textContent = "Copied"; } catch { $("share").textContent = "Copy failed"; }
+    setTimeout(() => { $("share").textContent = "Share"; }, 1800);
   });
 
   // ----- countdown to the next equation (midnight UTC) -----
@@ -132,14 +174,7 @@
   setInterval(countdown, 1000); countdown();
 
   // ----- boot -----
-  $("help-btn").addEventListener("click", () => $("help").showModal());
-  $("num").textContent = "#" + dayNum(today);
-  if (state.ms != null) finish();
+  $("level").textContent = eq.level;
+  if (state.ms != null) { $("start").hidden = true; finish(false); }
   else if (state.startedAt) beginPlay(); // reloading never resets the clock
-  else {
-    show("start");
-    api("GET").then((d) => {
-      if (d.total) $("today-stats").textContent = `${d.total.toLocaleString()} played today · best ${fmt(d.best)}`;
-    }).catch(() => {});
-  }
 })();

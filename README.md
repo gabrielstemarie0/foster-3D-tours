@@ -12,7 +12,7 @@ Static site (plain HTML/CSS/JS, no build step), hosted on Cloudflare Pages at ht
 - Build command: (leave empty)
 - Build output directory: `/`
 
-## Daily Equation (`/equation/`)
+## Equationle (`/equation/`)
 Daily timed maths game. The equation is generated from the UTC date, so no data file is needed.
 The global leaderboard (`functions/api/equation.js`) needs a Cloudflare D1 database bound to the Pages project as `DB`:
 create it, run `equation/schema.sql` against it, then add the binding under Settings > Functions > D1 bindings.
