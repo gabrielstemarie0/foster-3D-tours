@@ -17,7 +17,3 @@ Daily timed maths game. The equation is generated from the UTC date, so no data 
 The global leaderboard (`functions/api/equation.js`) needs a Cloudflare D1 database bound to the Pages project as `DB`:
 create it, run `equation/schema.sql` against it, then add the binding under Settings > Functions > D1 bindings.
 Without it the game still works, but only shows your own time (no leaderboard or percentile).
-
-## Gibberdle (`/gibberish/`)
-Daily "Incohearent"-style game: 3 cards a day, each a word spelled as gibberish. Each card is worth 100 points, minus 1 per second.
-Cards are picked from `gibberish/data.js` by UTC date, so there is no backend. Add more `[answer, gibberish]` pairs there any time (use `"a|b"` to accept two spellings).
