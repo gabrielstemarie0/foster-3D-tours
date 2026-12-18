@@ -39,7 +39,15 @@
 
   <section id="end" hidden>
     <div class="final"><span id="total">0</span><small>/300</small></div>
+    <p id="beat" class="beat" hidden>You beat <b id="pct">0</b>% of players</p>
     <ol id="cards" class="cards"></ol>
+    <h2 class="lbh" id="lbh" hidden>Today's top scores</h2>
+    <ol id="lb" class="lb"></ol>
+    <form id="name-form" class="name-form" autocomplete="off" hidden>
+      <label for="name" class="sr">Leaderboard name</label>
+      <input id="name" maxlength="16" type="text" placeholder="Your name">
+      <button type="submit">Save</button>
+    </form>
     <div class="foot">
       <button id="share" type="button">Share</button>
       <span class="next">Next puzzle in <span id="countdown"></span></span>

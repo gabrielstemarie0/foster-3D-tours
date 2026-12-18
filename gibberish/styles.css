@@ -45,6 +45,16 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .cards .w b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cards .w span{display:block;color:var(--mute);font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cards .p{font:800 1.4rem var(--mono)}
+.beat{margin:0;font-size:1.3rem;font-weight:600;text-align:center}
+.beat b{font:800 1.3rem var(--mono)}
+.lbh{margin:8px 0 0;width:100%;font-size:.85rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.lb{list-style:none;margin:0;padding:0;width:100%}
+.lb li{display:flex;gap:10px;align-items:center;min-height:38px;padding:0 12px;border-radius:10px;font-size:.95rem}
+.lb .r{width:34px;color:var(--mute)}.lb .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb .t{font:600 .95rem var(--mono)}
+.lb li.you{background:var(--soft);font-weight:700}
+.lb li.gap{min-height:16px;justify-content:center;color:var(--mute)}
+.name-form{display:flex;gap:8px;width:100%}
+.name-form input{flex:1;min-width:0;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;margin-top:6px;color:var(--mute);font:500 .9rem var(--mono)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){body,body.win{transition-duration:.01s}#end{animation:none}#answer.wrong{animation:none}}

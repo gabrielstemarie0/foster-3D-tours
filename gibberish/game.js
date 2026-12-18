@@ -31,6 +31,15 @@
   let state = store.get("gb-state");
   if (!state || state.day !== today) state = { day: today, rounds: [], startedAt: null };
   const save = () => store.set("gb-state", state);
+  let pid = store.get("gb-pid");
+  if (!pid) { pid = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now().toString(16); store.set("gb-pid", pid); }
+  let name = store.get("gb-name") || "Player" + Math.floor(1000 + Math.random() * 9000);
+  let result = null;
+  async function api(method, body, query = "") {
+    const res = await fetch("/api/gibberish" + query, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+    if (!res.ok) throw new Error("api " + res.status);
+    return res.json();
+  }
   let timer = null, busy = false;
 
   // ----- playing -----
@@ -97,7 +106,8 @@
   const total = () => state.rounds.reduce((s, r) => s + r.pts, 0);
   function shareText() {
     const line = state.rounds.map((r) => (r.skipped ? "⬛" : r.pts >= 80 ? "🟩" : r.pts >= 50 ? "🟨" : "🟧") + " " + r.pts).join("  ");
-    return `Gibberdle ${today}\n${total()}/${ROUNDS * MAX}\n${line}\n${location.origin}${location.pathname}`;
+    const pct = result && result.me ? ` · beat ${result.me.beaten}%` : "";
+    return `Gibberdle ${today}\n${total()}/${ROUNDS * MAX}${pct}\n${line}\n${location.origin}${location.pathname}`;
   }
   function showEnd() {
     clearInterval(timer);
@@ -111,7 +121,41 @@
     });
     show("end");
     countdown();
+    leaderboard();
   }
+  function renderLeaderboard() {
+    const ol = $("lb"); ol.textContent = "";
+    const add = (cls, r, n, t) => {
+      const li = document.createElement("li"); li.className = cls;
+      for (const [c, v] of [["r", r], ["n", n], ["t", t]]) { const x = document.createElement("span"); x.className = c; x.textContent = v; li.append(x); }
+      ol.append(li);
+    };
+    let youShown = false;
+    result.top.forEach((row, i) => { if (row.you) youShown = true; add(row.you ? "you" : "", String(i + 1), row.you ? "You" : row.name, String(row.pts)); });
+    if (!youShown && result.me) {
+      const gap = document.createElement("li"); gap.className = "gap"; gap.textContent = "···"; ol.append(gap);
+      add("you", String(result.me.rank), "You", String(result.me.pts));
+    }
+  }
+  async function leaderboard() {
+    try {
+      result = state.submitted ? await api("GET", null, `?pid=${encodeURIComponent(pid)}`)
+        : await api("POST", { day: state.day, pid, name, rounds: state.rounds.map((r) => ({ pts: r.pts, ms: Math.round(r.ms) })) });
+      if (!result.me) { result = null; return; }
+      state.submitted = true; save();
+    } catch { result = null; return; }       // no backend configured: the game still works, just without a leaderboard
+    $("pct").textContent = result.me.beaten;
+    $("beat").hidden = false; $("lbh").hidden = false; $("name-form").hidden = false;
+    $("name").value = name;
+    renderLeaderboard();
+  }
+  $("name-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const n = $("name").value.trim().slice(0, 16); if (!n) return;
+    name = n; store.set("gb-name", n);
+    try { const r = await api("POST", { day: state.day, pid, name, rename: true }); if (r.me) result = r; } catch {}
+    renderLeaderboard();
+  });
   function countdown() {
     const el = $("countdown");
     const upd = () => {
